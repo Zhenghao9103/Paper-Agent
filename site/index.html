@@ -1,0 +1,1430 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Paper-Agent 3.0 · 本地优先的学术 PDF 研究助手</title>
+<meta name="description" content="Paper-Agent 3.0：上传学术 PDF，用中文提问，沿着引用核对原文。本地解析与检索、证据可核验、跨会话记忆。" />
+<meta name="color-scheme" content="dark" />
+<script>document.documentElement.classList.add("js");</script>
+<style>
+  :root {
+    --bg: #050a11;
+    --bg-soft: #0a131e;
+    --panel: rgba(255, 255, 255, 0.035);
+    --panel-strong: rgba(255, 255, 255, 0.06);
+    --line: rgba(140, 180, 210, 0.16);
+    --line-strong: rgba(140, 180, 210, 0.32);
+    --text: #e9f1f6;
+    --muted: #93a7b9;
+    --dim: #62758a;
+    --teal: #5fe3d0;
+    --teal-soft: rgba(95, 227, 208, 0.12);
+    --amber: #f2bd63;
+    --amber-soft: rgba(242, 189, 99, 0.12);
+    --blue: #7aa7ff;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --max: 1180px;
+    --sans: "Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+    --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 620px at 12% -8%, rgba(95, 227, 208, 0.13), transparent 62%),
+      radial-gradient(900px 560px at 88% -4%, rgba(122, 167, 255, 0.12), transparent 60%),
+      radial-gradient(800px 500px at 50% 108%, rgba(242, 189, 99, 0.06), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.68;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  a { color: inherit; }
+
+  h1, h2, h3, h4 { margin: 0; line-height: 1.22; letter-spacing: -0.015em; }
+
+  p { margin: 0; }
+
+  code, pre { font-family: var(--mono); }
+
+  /* grid children must be allowed to shrink */
+  .hero-inner > *,
+  .stats-grid > *,
+  .position-grid > *,
+  .feature-grid > *,
+  .flow-steps > *,
+  .pipe-row > *,
+  .adv-grid > *,
+  .scene-grid > *,
+  .qs-grid > * { min-width: 0; }
+
+  .wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(140, 180, 210, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(140, 180, 210, 0.055) 1px, transparent 1px);
+    background-size: 52px 52px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 20%, transparent 78%);
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 20%, transparent 78%);
+  }
+
+  /* ---------- nav ---------- */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(5, 10, 17, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nav-inner { display: flex; align-items: center; gap: 20px; height: 66px; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 16.5px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: #04121a;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    box-shadow: 0 0 22px rgba(95, 227, 208, 0.35);
+  }
+
+  .brand small {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--amber);
+    border: 1px solid rgba(242, 189, 99, 0.4);
+    border-radius: 999px;
+    padding: 1px 8px;
+  }
+
+  .nav-links {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .nav-links a { text-decoration: none; transition: color 0.15s ease; }
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text) !important;
+    font-weight: 600;
+  }
+
+  .nav-cta:hover { border-color: var(--teal); box-shadow: 0 0 18px rgba(95, 227, 208, 0.22); }
+
+  .nav-toggle {
+    display: none;
+    margin-left: auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 92px 0 84px; position: relative; }
+
+  .hero-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+    gap: 54px;
+    align-items: center;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    border: 1px solid rgba(95, 227, 208, 0.3);
+    background: var(--teal-soft);
+    border-radius: 999px;
+    padding: 6px 14px;
+  }
+
+  .eyebrow .pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 10px var(--teal);
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+
+  .hero h1 {
+    margin-top: 24px;
+    font-size: clamp(32px, 4.7vw, 54px);
+    line-height: 1.14;
+    font-weight: 750;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    background: linear-gradient(120deg, var(--teal) 10%, var(--blue) 55%, var(--amber) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero-lead {
+    margin-top: 22px;
+    font-size: clamp(16px, 1.45vw, 18.5px);
+    color: var(--muted);
+    max-width: 33em;
+  }
+
+  .hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 14px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 11px;
+    font-weight: 650;
+    font-size: 15px;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+
+  .btn-primary {
+    color: #04121a;
+    background: linear-gradient(135deg, var(--teal), #7fd0ff);
+    box-shadow: 0 10px 34px rgba(95, 227, 208, 0.28);
+  }
+
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(95, 227, 208, 0.4); }
+
+  .btn-ghost { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.04); }
+  .btn-ghost:hover { border-color: var(--teal); transform: translateY(-2px); }
+
+  .meta-row {
+    margin-top: 30px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+
+  .meta-row span { display: inline-flex; align-items: center; gap: 8px; }
+  .meta-row span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--teal); opacity: 0.75; }
+
+  /* session card */
+  .session {
+    position: relative;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(95, 227, 208, 0.05);
+    overflow: hidden;
+  }
+
+  .session::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    padding: 1px;
+    background: linear-gradient(140deg, rgba(95, 227, 208, 0.5), transparent 35%, transparent 65%, rgba(122, 167, 255, 0.4));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .session-bar {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  .session-bar .dots { display: flex; gap: 6px; }
+  .session-bar .dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(140, 180, 210, 0.25); }
+  .session-bar strong { color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
+  .session-bar em { margin-left: auto; font-style: normal; color: var(--dim); }
+
+  .session-body { padding: 20px; display: grid; gap: 16px; }
+
+  .q-bubble {
+    justify-self: end;
+    max-width: 88%;
+    padding: 11px 15px;
+    border-radius: 13px 13px 4px 13px;
+    background: linear-gradient(135deg, rgba(95, 227, 208, 0.2), rgba(122, 167, 255, 0.18));
+    border: 1px solid rgba(95, 227, 208, 0.3);
+    font-size: 14.5px;
+  }
+
+  .stages { list-style: none; margin: 0; padding: 0 0 0 22px; position: relative; display: grid; gap: 11px; }
+
+  .stages::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: linear-gradient(180deg, rgba(95, 227, 208, 0.6), rgba(122, 167, 255, 0.25));
+  }
+
+  .stages::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 8px;
+    width: 5px;
+    height: 26px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, transparent, var(--teal), transparent);
+    animation: travel 3.6s ease-in-out infinite;
+  }
+
+  .stages li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .stages li::before {
+    content: "";
+    position: absolute;
+    left: -22px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 1px solid rgba(95, 227, 208, 0.5);
+    background: #071019;
+  }
+
+  .stages li.done::before { background: var(--teal); box-shadow: 0 0 12px rgba(95, 227, 208, 0.6); }
+  .stages li.done { color: var(--text); }
+
+  .stages li .tag {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1px 7px;
+  }
+
+  .answer {
+    border-radius: 13px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 14px 16px;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+
+  .evidence {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    display: grid;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .evidence div { display: flex; align-items: baseline; gap: 9px; }
+
+  .chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--amber);
+    border: 1px solid rgba(242, 189, 99, 0.35);
+    background: var(--amber-soft);
+    border-radius: 6px;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  .evidence b { color: var(--text); font-weight: 600; }
+
+  /* ---------- stats ---------- */
+  .stats { padding-bottom: 20px; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .stat { background: #070e17; padding: 22px 20px; }
+
+  .stat .num {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .stat .num i { font-style: normal; color: var(--teal); }
+
+  .stat span { display: block; margin-top: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.55; }
+
+  /* ---------- sections ---------- */
+  section { padding: 84px 0; position: relative; }
+
+  .section-head { max-width: 46em; margin-bottom: 40px; }
+
+  .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+
+  .kicker b { color: var(--dim); font-weight: 600; margin-right: 10px; }
+
+  .section-head h2 { margin-top: 14px; font-size: clamp(25px, 3.1vw, 35px); font-weight: 700; }
+  .section-head p { margin-top: 14px; color: var(--muted); font-size: 16.5px; }
+
+  .rule { height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); margin: 0 0 0; }
+
+  /* ---------- positioning ---------- */
+  .position-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+
+  .card {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 26px 24px;
+    transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+  }
+
+  .card::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    width: 16px;
+    height: 16px;
+    border-top: 1px solid var(--teal);
+    border-left: 1px solid var(--teal);
+    border-top-left-radius: 5px;
+    opacity: 0.75;
+  }
+
+  .card:hover { border-color: var(--line-strong); background: var(--panel-strong); transform: translateY(-3px); }
+
+  .card .idx {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--amber);
+  }
+
+  .card h3 { margin-top: 12px; font-size: 19px; }
+  .card p { margin-top: 10px; color: var(--muted); font-size: 15px; }
+
+  /* ---------- features ---------- */
+  .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+
+  .feature {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .feature:hover {
+    transform: translateY(-4px);
+    border-color: rgba(95, 227, 208, 0.45);
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45), 0 0 28px rgba(95, 227, 208, 0.12);
+  }
+
+  .feature-top { display: flex; align-items: center; gap: 12px; }
+
+  .feature-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    color: var(--teal);
+    background: var(--teal-soft);
+    border: 1px solid rgba(95, 227, 208, 0.25);
+  }
+
+  .feature-top .no { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+
+  .feature h3 { font-size: 17.5px; }
+  .feature p { color: var(--muted); font-size: 14.5px; }
+
+  .feature ul { margin: 2px 0 0; padding-left: 18px; color: var(--dim); font-size: 13.5px; display: grid; gap: 5px; }
+  .feature li::marker { color: var(--teal); }
+
+  /* ---------- flow ---------- */
+  .flow-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+  .flow-step {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 22px 20px;
+  }
+
+  .flow-step .num {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: #04121a;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    border-radius: 7px;
+    padding: 2px 9px;
+    display: inline-block;
+  }
+
+  .flow-step h3 { margin-top: 14px; font-size: 17px; }
+  .flow-step p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+
+  .flow-step > code {
+    display: block;
+    margin-top: 14px;
+    padding: 9px 11px;
+    background: #03080e;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    font-size: 12.5px;
+    color: #cfe6f2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .flow-step p code,
+  .req-list code,
+  .tab-panel p code,
+  .note code {
+    display: inline;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 0 5px;
+    font-size: 0.9em;
+    color: var(--text);
+  }
+
+  /* pipeline */
+  .pipeline {
+    margin-top: 26px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 28px;
+  }
+
+  .pipeline h3 { font-size: 18px; }
+  .pipeline > p { margin-top: 8px; font-size: 14.5px; color: var(--muted); }
+
+  .pipe-row { margin-top: 24px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+
+  .pipe-node {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: #070e17;
+    padding: 14px 13px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .pipe-node b { display: block; font-size: 14px; color: var(--text); margin-bottom: 5px; }
+
+  .pipe-node + .pipe-node::before {
+    content: "";
+    position: absolute;
+    left: -13px;
+    top: 50%;
+    width: 12px;
+    height: 1px;
+    background: repeating-linear-gradient(90deg, var(--teal) 0 4px, transparent 4px 8px);
+    background-size: 8px 1px;
+    animation: dash 1.2s linear infinite;
+  }
+
+  /* routes switcher */
+  .routes { margin-top: 26px; }
+
+  .route-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  .route-btn {
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--muted);
+    border-radius: 10px;
+    padding: 10px 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+  }
+
+  .route-btn:hover { color: var(--text); border-color: var(--line-strong); }
+
+  .route-btn[aria-selected="true"] {
+    color: #04121a;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    border-color: transparent;
+    font-weight: 700;
+  }
+
+  .route-panel {
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--teal);
+    border-radius: var(--radius-sm);
+    background: #070e17;
+    padding: 20px 22px;
+    display: none;
+  }
+
+  .route-panel[data-active="true"] { display: block; animation: fade 0.28s ease; }
+
+  .route-panel h4 { font-size: 16.5px; }
+  .route-panel p { margin-top: 8px; font-size: 14.5px; color: var(--muted); }
+
+  .route-panel .quote {
+    margin-top: 14px;
+    border-radius: 9px;
+    background: rgba(95, 227, 208, 0.08);
+    border: 1px solid rgba(95, 227, 208, 0.2);
+    padding: 10px 13px;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  .route-panel .steps-line {
+    margin-top: 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+
+  .note {
+    margin-top: 18px;
+    font-size: 13.5px;
+    color: var(--muted);
+    border-left: 2px solid var(--amber);
+    padding-left: 13px;
+  }
+
+  /* ---------- advantages ---------- */
+  .adv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+  .adv {
+    display: flex;
+    gap: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 24px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .adv:hover { border-color: rgba(95, 227, 208, 0.4); transform: translateY(-3px); }
+
+  .adv-mark {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--amber);
+    border: 1px solid rgba(242, 189, 99, 0.35);
+    background: var(--amber-soft);
+    border-radius: 9px;
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+  }
+
+  .adv h3 { font-size: 17px; }
+  .adv p { margin-top: 7px; font-size: 14.5px; color: var(--muted); }
+
+  /* ---------- scenarios ---------- */
+  .scene-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+  .scene {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 24px 22px;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .scene:hover { border-color: var(--line-strong); transform: translateY(-3px); }
+
+  .scene .idx { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .scene h3 { margin-top: 10px; font-size: 16.5px; }
+  .scene p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+
+  .scene .q {
+    margin-top: 14px;
+    border-radius: 9px;
+    background: rgba(122, 167, 255, 0.09);
+    border: 1px solid rgba(122, 167, 255, 0.22);
+    padding: 9px 11px;
+    font-size: 13px;
+    color: #cfe0ff;
+  }
+
+  /* ---------- quickstart ---------- */
+  .qs-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 22px; align-items: start; }
+
+  .tabs { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+
+  .tab-list { display: flex; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); }
+
+  .tab-btn {
+    flex: 1 1 0;
+    border: 0;
+    background: transparent;
+    padding: 14px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color 0.18s ease, background 0.18s ease;
+  }
+
+  .tab-btn[aria-selected="true"] { color: var(--text); background: rgba(255, 255, 255, 0.04); border-bottom-color: var(--teal); }
+
+  .tab-panel { padding: 22px; display: none; }
+  .tab-panel[data-active="true"] { display: block; animation: fade 0.25s ease; }
+  .tab-panel p { font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+
+  pre.code {
+    margin: 0;
+    padding: 18px;
+    background: #03080e;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    color: #cfe6f2;
+    font-size: 13px;
+    line-height: 1.75;
+    overflow-x: auto;
+  }
+
+  .req-list { display: grid; gap: 11px; font-size: 14px; color: var(--muted); }
+
+  .req-list div {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    padding: 14px 16px;
+  }
+
+  .req-list b { color: var(--text); }
+
+  .qs-side h3 { font-size: 17px; margin-bottom: 14px; }
+
+  /* ---------- footer ---------- */
+  footer {
+    border-top: 1px solid var(--line);
+    background: #04080e;
+    padding: 42px 0;
+    font-size: 14px;
+    color: var(--dim);
+  }
+
+  .footer-inner { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--teal); }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 20px; font-family: var(--mono); font-size: 13px; }
+
+  /* ---------- reveal ---------- */
+  html.js .reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.7s ease; }
+  html.js .reveal.in { opacity: 1; transform: none; }
+  html.js .reveal[data-delay="1"] { transition-delay: 0.08s; }
+  html.js .reveal[data-delay="2"] { transition-delay: 0.16s; }
+  html.js .reveal[data-delay="3"] { transition-delay: 0.24s; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+  @keyframes travel { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(150px); opacity: 0; } }
+  @keyframes dash { to { background-position: -8px 0; } }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 1080px) {
+    .hero-inner { grid-template-columns: 1fr; gap: 40px; }
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .position-grid, .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pipe-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pipe-node + .pipe-node::before { content: none; }
+    .scene-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .qs-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 760px) {
+    .nav-toggle { display: inline-flex; }
+    .nav-links {
+      position: absolute;
+      top: 66px;
+      left: 0;
+      right: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 18px 24px 22px;
+      background: #070e17;
+      border-bottom: 1px solid var(--line);
+      display: none;
+    }
+    .nav-links[data-open="true"] { display: flex; }
+    .nav-links .nav-cta { width: 100%; justify-content: center; }
+
+    .hero { padding: 60px 0 64px; }
+    section { padding: 60px 0; }
+    .stats-grid { grid-template-columns: 1fr; }
+    .position-grid, .feature-grid, .adv-grid, .scene-grid, .flow-steps, .pipe-row { grid-template-columns: 1fr; }
+    .pipeline { padding: 22px 18px; }
+    .hero-actions .btn { flex: 1 1 auto; }
+    .tab-btn { font-size: 13px; padding: 12px 8px; }
+    pre.code { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .footer-inner { flex-direction: column; align-items: flex-start; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { animation: none !important; transition: none !important; }
+    html.js .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      Paper-Agent <small>3.0</small>
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks" aria-label="展开导航">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <nav class="nav-links" id="navLinks">
+      <a href="#position">定位</a>
+      <a href="#features">功能</a>
+      <a href="#flow">流程</a>
+      <a href="#advantages">优势</a>
+      <a href="#scenes">场景</a>
+      <a href="#quickstart">快速开始</a>
+      <a class="nav-cta" href="https://github.com/Zhenghao9103/Paper-Agent" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- hero -->
+  <div class="hero">
+    <div class="wrap hero-inner">
+      <div>
+        <span class="eyebrow"><span class="pulse" aria-hidden="true"></span>Local-first · Academic PDF</span>
+        <h1>这篇论文的结论，<br />哪组<em>实验</em>能支撑？</h1>
+        <p class="hero-lead">
+          上传 PDF，用中文提问，沿着引用核对原文。你的研究兴趣和讲解偏好，下次对话也记得。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">快速开始</a>
+          <a class="btn btn-ghost" href="https://github.com/Zhenghao9103/Paper-Agent" target="_blank" rel="noopener noreferrer">查看源码</a>
+        </div>
+        <div class="meta-row">
+          <span>解析与检索在本机</span>
+          <span>回答只引用已用证据</span>
+          <span>跨会话记忆</span>
+          <span>MIT</span>
+        </div>
+      </div>
+
+      <div class="session" aria-label="一次研究问答的处理过程示意">
+        <div class="session-bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <strong>RESEARCH · 研究问答</strong>
+          <em>流程示意</em>
+        </div>
+        <div class="session-body">
+          <div class="q-bubble">这篇论文的消融实验用了哪些指标？</div>
+          <ol class="stages">
+            <li class="done">判断问题类型<span class="tag">router</span></li>
+            <li class="done">检索本地知识库<span class="tag">hybrid</span></li>
+            <li class="done">筛选和核验证据<span class="tag">judge</span></li>
+            <li class="done">生成回答<span class="tag">verify</span></li>
+          </ol>
+          <div class="answer">
+            消融实验在三个数据集上报告 NMI 与 ARI 两项指标，并单独给出去除局部亲和关系后的结果。
+            <div class="evidence">
+              <div><span class="chip">证据</span><span><b>第 6 页</b> · 实验设置与评价指标</span></div>
+              <div><span class="chip">证据</span><span><b>第 7 页</b> · 消融结果表</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- stats -->
+  <div class="stats">
+    <div class="wrap">
+      <div class="stats-grid reveal">
+        <div class="stat">
+          <div class="num"><i>3</i> 条执行路径</div>
+          <span>Router 按问题复杂度选择 direct、simple_rag 或 agentic_rag</span>
+        </div>
+        <div class="stat">
+          <div class="num"><i>≤ 3</i> 轮 · <i>≤ 5</i> 次调用</div>
+          <span>研究循环有界：轮数与工具调用都有上限，默认总时限 180 秒</span>
+        </div>
+        <div class="stat">
+          <div class="num"><i>3</i> 类记忆</div>
+          <span>情景、语义与程序记忆（Skill），来源可追溯</span>
+        </div>
+        <div class="stat">
+          <div class="num">本机 <i>解析与检索</i></div>
+          <span>回答模型使用你自己配置的 OpenAI 兼容服务</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- positioning -->
+  <section id="position">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker"><b>§ 01</b>Positioning</div>
+        <h2>为「读论文」而做的研究助手，而不是通用聊天工具</h2>
+        <p>
+          Paper-Agent 3.0 面向学术 PDF：把论文解析成可检索的结构化知识库，用带证据约束的问答回答问题，
+          并把每条引用绑回具体的论文、页码与片段。
+        </p>
+      </div>
+      <div class="position-grid">
+        <article class="card reveal">
+          <div class="idx">01 / 读得进去</div>
+          <h3>解析成结构化知识</h3>
+          <p>正文、公式、表格、图片分别抽取并保存为结构化元素与检索片段，解析结果可在知识库里逐项查看。</p>
+        </article>
+        <article class="card reveal" data-delay="1">
+          <div class="idx">02 / 答得可信</div>
+          <h3>先取证，再作答</h3>
+          <p>问题先被拆成需要核对的要点，围绕证据缺口继续检索；证据不足时停止给出结论，而不是补一个看起来合理的答案。</p>
+        </article>
+        <article class="card reveal" data-delay="2">
+          <div class="idx">03 / 用得久</div>
+          <h3>跨会话延续研究上下文</h3>
+          <p>研究兴趣、偏好与讲解方式会被记住；记忆只用于调整上下文和讲解方式，不充当论文证据。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="rule"></div></div>
+
+  <!-- features -->
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker"><b>§ 02</b>Capabilities</div>
+        <h2>从上传到结论，每一步都留下可核对的痕迹</h2>
+        <p>以下能力均来自仓库中的实际实现：解析、检索、研究循环、引用核验、记忆与可选计算。</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature reveal">
+          <div class="feature-top">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+            </div>
+            <span class="no">F-01</span>
+          </div>
+          <h3>论文知识库</h3>
+          <p>批量上传 PDF，由 MinerU 解析页面，抽取正文、公式、表格与图片。</p>
+          <ul>
+            <li>结构化元素与检索片段分开保存</li>
+            <li>可查看解析内容、重新解析</li>
+            <li>接口提供解析质量报告与交叉引用</li>
+          </ul>
+        </article>
+
+        <article class="feature reveal" data-delay="1">
+          <div class="feature-top">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg>
+            </div>
+            <span class="no">F-02</span>
+          </div>
+          <h3>混合检索</h3>
+          <p>术语与语义两条通道并行召回，再统一排序。</p>
+          <ul>
+            <li>BM25 匹配术语</li>
+            <li>BGE-M3 向量召回语义相关片段</li>
+            <li>RRF 融合后由 BGE-Reranker 重排</li>
+          </ul>
+        </article>
+
+        <article class="feature reveal" data-delay="2">
+          <div class="feature-top">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg>
+            </div>
+            <span class="no">F-03</span>
+          </div>
+          <h3>Agentic RAG 研究循环</h3>
+          <p>把问题拆成最多 8 条可验证要点，只用白名单工具补充证据。</p>
+          <ul>
+            <li>工具白名单：混合检索、片段邻域、文档检视</li>
+            <li>证据裁决：保留、丢弃、合并、标记冲突</li>
+            <li>默认最多 3 轮、5 次工具调用</li>
+          </ul>
+        </article>
+
+        <article class="feature reveal">
+          <div class="feature-top">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>
+            </div>
+            <span class="no">F-04</span>
+          </div>
+          <h3>引用与答案核验</h3>
+          <p>回答只能引用已被使用的证据，引用绑定论文、页码与片段。</p>
+          <ul>
+            <li>生成后逐条检查要点的支持情况</li>
+            <li>未通过则按修复指令重写</li>
+            <li>证据不足时不给结论性回答</li>
+          </ul>
+        </article>
+
+        <article class="feature reveal" data-delay="1">
+          <div class="feature-top">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0-9-9"/><path d="M3 12h6l2-4 3 8 2-4h5"/></svg>
+            </div>
+            <span class="no">F-05</span>
+          </div>
+          <h3>跨会话记忆 V3</h3>
+          <p>记住你的研究兴趣与讲解偏好，并从明确反馈中提炼可复用策略。</p>
+          <ul>
+            <li>语义记忆：偏好、研究兴趣、研究上下文、待办</li>
+            <li>程序记忆：从反馈提炼带步骤的 Skill，按相关性召回</li>
+            <li>每条记忆都能追溯到来源交互</li>
+          </ul>
+        </article>
+
+        <article class="feature reveal" data-delay="2">
+          <div class="feature-top">
+            <div class="feature-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 16V9M11 16V5M16 16v-4"/></svg>
+            </div>
+            <span class="no">F-06</span>
+          </div>
+          <h3>分析、检索与可选计算</h3>
+          <p>围绕论文的日常动作都在同一个本地页面里完成。</p>
+          <ul>
+            <li>一键生成中文论文笔记</li>
+            <li>arXiv 检索补充外部背景</li>
+            <li>Compute：在隔离沙箱执行 Python 并下载产物（默认关闭）</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="rule"></div></div>
+
+  <!-- flow -->
+  <section id="flow">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker"><b>§ 03</b>Workflow</div>
+        <h2>四步开始提问</h2>
+        <p>安装脚本会准备解析与检索所需的模型资源；回答模型由你自己配置。</p>
+      </div>
+
+      <div class="flow-steps">
+        <div class="flow-step reveal">
+          <span class="num">STEP 01</span>
+          <h3>安装</h3>
+          <p>在 64 位 Windows、Python 3.11 环境下运行安装脚本。本地路由需要 Git LFS，首次约下载 1.1 GB 路由模型；也可选择 Jev 云端路由跳过下载。</p>
+          <code>.\setup.ps1</code>
+        </div>
+        <div class="flow-step reveal" data-delay="1">
+          <span class="num">STEP 02</span>
+          <h3>配置回答模型</h3>
+          <p>在项目根目录的 <code>.env</code> 中填写 OpenAI 兼容的模型服务信息，两种路由方式都需要这一步。</p>
+          <code>AGENT_BASE_URL / AGENT_API_KEY / AGENT_MODEL</code>
+        </div>
+        <div class="flow-step reveal" data-delay="2">
+          <span class="num">STEP 03</span>
+          <h3>启动</h3>
+          <p>启动本地服务，浏览器会自动打开聊天页。</p>
+          <code>.\.venv\Scripts\python.exe main.py</code>
+        </div>
+        <div class="flow-step reveal" data-delay="3">
+          <span class="num">STEP 04</span>
+          <h3>上传并提问</h3>
+          <p>上传第一篇论文，等状态变为 <code>indexed</code>，就可以用中文连续追问；需要算数据或画图时再切到 Compute。</p>
+          <code>http://127.0.0.1:8000</code>
+        </div>
+      </div>
+
+      <div class="pipeline reveal">
+        <h3>一次提问如何被回答</h3>
+        <p>Router 只负责判断问题类型；检索、证据裁决与生成各由独立环节完成，并在执行轨迹中留下记录。</p>
+
+        <div class="pipe-row">
+          <div class="pipe-node"><b>问题</b>结合会话上下文进入 Router</div>
+          <div class="pipe-node"><b>路径</b>direct / simple_rag / agentic_rag</div>
+          <div class="pipe-node"><b>检索</b>混合检索 + 重排，必要时多轮补充</div>
+          <div class="pipe-node"><b>证据裁决</b>保留、丢弃、合并、标记冲突</div>
+          <div class="pipe-node"><b>生成</b>只使用证据包作答</div>
+          <div class="pipe-node"><b>核验</b>检查要点支持与引用一致性</div>
+        </div>
+
+        <div class="routes">
+          <div class="route-tabs" role="tablist" aria-label="执行路径">
+            <button class="route-btn" role="tab" id="route-direct" aria-selected="false" aria-controls="panel-direct">direct</button>
+            <button class="route-btn" role="tab" id="route-simple" aria-selected="true" aria-controls="panel-simple">simple_rag</button>
+            <button class="route-btn" role="tab" id="route-agentic" aria-selected="false" aria-controls="panel-agentic">agentic_rag</button>
+          </div>
+
+          <div class="route-panel" id="panel-direct" role="tabpanel" aria-labelledby="route-direct">
+            <h4>不需要论文证据的问题</h4>
+            <p>查本地文档记录；普通概念问答也走这条路径，由回答模型生成。</p>
+            <div class="quote">“我上传了几篇论文？”</div>
+            <div class="steps-line">router → 文档记录 / 直接作答</div>
+          </div>
+
+          <div class="route-panel" id="panel-simple" role="tabpanel" aria-labelledby="route-simple" data-active="true">
+            <h4>一轮固定检索即可回答的论文问题</h4>
+            <p>规划查询，执行一轮混合检索和重排，再根据证据回答。</p>
+            <div class="quote">“这篇论文的消融实验用了哪些指标？”</div>
+            <div class="steps-line">router → 规划查询 → 混合检索 + 重排 → 依据证据作答</div>
+          </div>
+
+          <div class="route-panel" id="panel-agentic" role="tabpanel" aria-labelledby="route-agentic">
+            <h4>需要拆解、跨论文比较或处理证据冲突</h4>
+            <p>将问题拆成需要核对的要点，围绕证据缺口继续检索，再生成并校验答案。</p>
+            <div class="quote">“比较两篇论文的实验设置，哪些差异会影响结论？”</div>
+            <div class="steps-line">router → 拆解要点 → 多轮检索 → 证据裁决 → 生成 → 核验</div>
+          </div>
+        </div>
+
+        <p class="note">
+          回答以流式方式返回，处理阶段会实时显示：正在判断问题类型、规划检索、检索本地知识库、筛选和核验证据、生成回答。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="rule"></div></div>
+
+  <!-- advantages -->
+  <section id="advantages">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker"><b>§ 04</b>Why it holds up</div>
+        <h2>把「可信」写进流程，而不是写进提示词</h2>
+        <p>约束体现在代码路径里：证据、记忆、工具与失败处理都有明确边界。</p>
+      </div>
+
+      <div class="adv-grid">
+        <div class="adv reveal">
+          <div class="adv-mark" aria-hidden="true">01</div>
+          <div>
+            <h3>本地优先</h3>
+            <p>论文解析、向量索引与检索都在本机完成；回答模型与可选的云端路由使用你自己配置的服务。</p>
+          </div>
+        </div>
+        <div class="adv reveal" data-delay="1">
+          <div class="adv-mark" aria-hidden="true">02</div>
+          <div>
+            <h3>证据优先于记忆</h3>
+            <p>记忆只作为上下文调整讲解方式，不能充当论文证据，也不能授权工具执行。</p>
+          </div>
+        </div>
+        <div class="adv reveal">
+          <div class="adv-mark" aria-hidden="true">03</div>
+          <div>
+            <h3>有界执行</h3>
+            <p>研究循环的轮数、工具调用次数与总时限都有上限；工具限定在白名单内，参数先在本地校验。</p>
+          </div>
+        </div>
+        <div class="adv reveal" data-delay="1">
+          <div class="adv-mark" aria-hidden="true">04</div>
+          <div>
+            <h3>引用可核对</h3>
+            <p>引用必须是被使用证据的子集，并绑定论文、页码与片段，可以回到知识库查看原文。</p>
+          </div>
+        </div>
+        <div class="adv reveal">
+          <div class="adv-mark" aria-hidden="true">05</div>
+          <div>
+            <h3>失败可见</h3>
+            <p>检索通道降级、证据不足、答案核验未通过都会在执行轨迹中标记，而不是静默输出一个像样的答案。</p>
+          </div>
+        </div>
+        <div class="adv reveal" data-delay="1">
+          <div class="adv-mark" aria-hidden="true">06</div>
+          <div>
+            <h3>可评测</h3>
+            <p>仓库内置 RAG、Router 与记忆评测脚本，以及程序记忆的测试，便于复现与回归。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="rule"></div></div>
+
+  <!-- scenarios -->
+  <section id="scenes">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker"><b>§ 05</b>Use cases</div>
+        <h2>什么时候用它最划算</h2>
+        <p>适合需要反复回到原文核对的研究工作；不适合当作通用写作或闲聊工具。</p>
+      </div>
+
+      <div class="scene-grid">
+        <article class="scene reveal">
+          <div class="idx">S-01</div>
+          <h3>精读单篇论文</h3>
+          <p>追问实验设置、消融指标与公式含义，每个结论都能回到具体页码。</p>
+          <div class="q">“这篇论文用哪些数据集做了对比实验？请指出原文依据。”</div>
+        </article>
+        <article class="scene reveal" data-delay="1">
+          <div class="idx">S-02</div>
+          <h3>跨论文比较</h3>
+          <p>把比较维度拆成要点，逐篇取证后再综合，冲突的结论会被保留而不是被抹平。</p>
+          <div class="q">“比较两篇论文的实验设置，哪些差异会影响结论？”</div>
+        </article>
+        <article class="scene reveal" data-delay="2">
+          <div class="idx">S-03</div>
+          <h3>文献调研</h3>
+          <p>用 arXiv 检索补充本地知识库之外的研究背景与选题线索。</p>
+          <div class="q">“multimodal RAG agent”</div>
+        </article>
+        <article class="scene reveal" data-delay="3">
+          <div class="idx">S-04</div>
+          <h3>长期研究方向</h3>
+          <p>研究兴趣与讲解偏好跨会话保留；需要算数据或出图时，用隔离沙箱执行并下载产物。</p>
+          <div class="q">“记住，我主要研究多视图聚类。”</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap"><div class="rule"></div></div>
+
+  <!-- quickstart -->
+  <section id="quickstart">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker"><b>§ 06</b>Quickstart</div>
+        <h2>在 PowerShell 中运行</h2>
+        <p>准备 64 位 Windows、Python 3.11 和 Git，选择一种安装方式。</p>
+      </div>
+
+      <div class="qs-grid">
+        <div class="tabs reveal">
+          <div class="tab-list" role="tablist">
+            <button class="tab-btn" role="tab" id="tab-local" aria-selected="true" aria-controls="panel-local">本地路由 · 默认</button>
+            <button class="tab-btn" role="tab" id="tab-jev" aria-selected="false" aria-controls="panel-jev">Jev 云端路由</button>
+          </div>
+
+          <div class="tab-panel" id="panel-local" role="tabpanel" aria-labelledby="tab-local" data-active="true">
+            <p>需要 Git LFS；首次安装会下载约 1.1 GB 的路由模型。</p>
+            <pre class="code"><code>git lfs install
+git clone https://github.com/Zhenghao9103/Paper-Agent.git
+cd Paper-Agent
+.\setup.ps1</code></pre>
+          </div>
+
+          <div class="tab-panel" id="panel-jev" role="tabpanel" aria-labelledby="tab-jev">
+            <p>使用 Jev API 密钥，跳过本地路由模型下载；论文解析和检索仍在本地运行。</p>
+            <pre class="code"><code>$env:GIT_LFS_SKIP_SMUDGE = '1'
+git clone https://github.com/Zhenghao9103/Paper-Agent.git
+Remove-Item Env:GIT_LFS_SKIP_SMUDGE
+cd Paper-Agent
+.\setup.ps1 -RouterProvider jev</code></pre>
+            <p class="note">安装后，在项目根目录的 <code>.env</code> 中填写 <code>JEV_API_KEY</code>。</p>
+          </div>
+        </div>
+
+        <div class="qs-side reveal" data-delay="1">
+          <h3>配置与启动</h3>
+          <div class="req-list">
+            <div>
+              <b>回答模型</b>　两种安装方式都需要在 <code>.env</code> 中填写 OpenAI 兼容服务信息：
+              <code>AGENT_BASE_URL</code>、<code>AGENT_API_KEY</code>、<code>AGENT_MODEL</code>。
+            </div>
+            <div>
+              <b>启动聊天页</b>　运行 <code>.\.venv\Scripts\python.exe main.py</code>，浏览器会打开本地聊天页 <code>http://127.0.0.1:8000</code>。
+            </div>
+            <div>
+              <b>环境要求</b>　64 位 Windows、Python 3.11、Git；完整安装需要至少 20 GB 可用空间，并需联网下载解析与检索模型。
+            </div>
+            <div>
+              <b>可选 Compute</b>　默认关闭。启用需要 Docker，在隔离容器中执行 Python 并返回真实结果与产物；未启用时不会在宿主机执行生成代码。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div>Paper-Agent 3.0 · 本地优先的学术 PDF 研究助手 · MIT License</div>
+    <div class="footer-links">
+      <a href="https://github.com/Zhenghao9103/Paper-Agent" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://github.com/Zhenghao9103/Paper-Agent/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a>
+      <a href="https://github.com/Zhenghao9103/Paper-Agent/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var toggle = document.getElementById("navToggle");
+    var links = document.getElementById("navLinks");
+    if (toggle && links) {
+      toggle.addEventListener("click", function () {
+        var open = links.getAttribute("data-open") === "true";
+        links.setAttribute("data-open", String(!open));
+        toggle.setAttribute("aria-expanded", String(!open));
+      });
+      links.addEventListener("click", function (event) {
+        if (event.target.tagName === "A" && links.getAttribute("data-open") === "true") {
+          links.setAttribute("data-open", "false");
+          toggle.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    function wireTabs(buttonSelector) {
+      var buttons = Array.prototype.slice.call(document.querySelectorAll(buttonSelector));
+      buttons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          buttons.forEach(function (other) {
+            var selected = other === button;
+            other.setAttribute("aria-selected", String(selected));
+            var panel = document.getElementById(other.getAttribute("aria-controls"));
+            if (panel) panel.setAttribute("data-active", String(selected));
+          });
+        });
+      });
+    }
+    wireTabs(".tab-btn");
+    wireTabs(".route-btn");
+
+    var reveals = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+    if ("IntersectionObserver" in window) {
+      var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+      reveals.forEach(function (node) { observer.observe(node); });
+    } else {
+      reveals.forEach(function (node) { node.classList.add("in"); });
+    }
+  })();
+</script>
+
+</body>
+</html>
